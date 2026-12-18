@@ -1,0 +1,41 @@
+name: build-from-zip
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: checkout repository
+        uses: actions/checkout@v6
+
+      - name: unzip the source
+        run: |
+          ZIP=$(ls *.zip | head -n 1)
+          echo "Using $ZIP"
+          mkdir -p src-from-zip
+          unzip -q "$ZIP" -d src-from-zip
+          GRADLEW=$(find src-from-zip -name gradlew -not -path "*/node_modules/*" | head -n 1)
+          echo "PROJECT_DIR=$(dirname "$GRADLEW")" >> "$GITHUB_ENV"
+
+      - name: setup jdk
+        uses: actions/setup-java@v5
+        with:
+          java-version: '25'
+          distribution: 'microsoft'
+
+      - name: make gradle wrapper executable
+        run: chmod +x "$PROJECT_DIR/gradlew"
+
+      - name: build
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: ./gradlew build
+
+      - name: upload the mod jar
+        uses: actions/upload-artifact@v7
+        with:
+          name: vtuber-mod
+          path: |
+            ${{ env.PROJECT_DIR }}/build/libs/*.jar
+            !${{ env.PROJECT_DIR }}/build/libs/*-sources.jar
